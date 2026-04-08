@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>나만의 멋진 게임 - 네온 스페이스</title>
+    <!-- Lucide 아이콘 라이브러리 CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-color: #050b18;
+            --neon-blue: #00f3ff;
+            --neon-pink: #ff00ff;
+            --neon-purple: #bc13fe;
+            --text-color: #ffffff;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        /* 캔버스 스타일 */
+        #gameCanvas {
+            background-color: #000;
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.2);
+            max-width: 100%;
+            max-height: 100%;
+            touch-action: none;
+        }
+
+        /* UI 레이어 */
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .hud {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            pointer-events: none;
+            text-shadow: 0 0 10px var(--neon-blue);
+        }
+
+        /* 메뉴 창 (시작/종료) */
+        .menu-card {
+            background: rgba(5, 11, 24, 0.9);
+            border: 2px solid var(--neon-blue);
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            pointer-events: auto;
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.3);
+            display: none;
+            min-width: 280px;
+        }
+
+        .menu-card.active {
+            display: block;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 20px;
+            color: var(--neon-blue);
+            text-shadow: 0 0 15px var(--neon-blue);
+        }
+
+        .score-result {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: var(--neon-pink);
+        }
+
+        /* 버튼 스타일 */
+        .btn {
+            background: transparent;
+            border: 2px solid var(--neon-blue);
+            color: var(--neon-blue);
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin: 0 auto;
+        }
+
+        .btn:hover {
+            background: var(--neon-blue);
+            color: #000;
+            box-shadow: 0 0 20px var(--neon-blue);
+        }
+
+        /* 모바일 컨트롤러 */
+        .controls {
+            position: absolute;
+            bottom: 40px;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            padding: 0 30px;
+            pointer-events: auto;
+        }
+
+        .control-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(0, 243, 255, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--neon-blue);
+            backdrop-filter: blur(5px);
+        }
+
+        .control-btn:active {
+            background: var(--neon-blue);
+            color: #000;
+        }
+
+        @media (min-width: 768px) {
+            .controls {
+                display: none; /* 데스크톱에서는 컨트롤러 숨김 */
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 게임 캔버스 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- UI 레이어 -->
+    <div class="ui-layer">
+        <!-- 점수 표시 -->
+        <div class="hud">
+            <div><i data-lucide="award" style="vertical-align: middle"></i> SCORE: <span id="currentScore">0</span></div>
+            <div>LEVEL: <span id="currentLevel">1</span></div>
+        </div>
+
+        <!-- 시작 화면 -->
+        <div id="startScreen" class="menu-card active">
+            <h1>나만의 멋진 게임</h1>
+            <p style="margin-bottom: 25px; opacity: 0.8;">방향키 또는 버튼으로 장애물을 피하세요!</p>
+            <button class="btn" onclick="startGame()">
+                <i data-lucide="play"></i> 게임 시작
+            </button>
+        </div>
+
+        <!-- 게임 오버 화면 -->
+        <div id="gameOverScreen" class="menu-card">
+            <h1>GAME OVER</h1>
+            <div class="score-result">최종 점수: <span id="finalScore">0</span></div>
+            <button class="btn" onclick="startGame()">
+                <i data-lucide="refresh-cw"></i> 다시 시도
+            </button>
+        </div>
+
+        <!-- 모바일 컨트롤 버튼 -->
+        <div class="controls">
+            <div class="control-btn" id="btnLeft">
+                <i data-lucide="chevron-left" size="32"></i>
+            </div>
+            <div class="control-btn" id="btnRight">
+                <i data-lucide="chevron-right" size="32"></i>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 게임 설정 및 상태 변수
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('currentScore');
+        const levelEl = document.getElementById('currentLevel');
+        const finalScoreEl = document.getElementById('finalScore');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+
+        // 게임 상태 관리
+        let gameActive = false;
+        let score = 0;
+        let level = 1;
+        let animationId;
+
+        // 플레이어 설정
+        const player = {
+            x: 0,
+            y: 0,
+            width: 30,
+            height: 45,
+            speed: 7,
+            color: '#00f3ff'
+        };
+
+        // 장애물 및 환경 설정
+        let obstacles = [];
+        let stars = [];
+        let obstacleSpeed = 4;
+        let spawnRate = 0.02; // 장애물 생성 확률 (프레임당)
+
+        // 키보드 상태
+        const keys = {
+            left: false,
+            right: false
+        };
+
+        /**
+         * 초기화 및 이벤트 리스너
+         */
+        function init() {
+            // 캔버스 크기 설정 (화면 크기에 맞춰 반응형으로)
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+
+            // 키보드 이벤트
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowLeft') keys.left = true;
+                if (e.key === 'ArrowRight') keys.right = true;
+            });
+            window.addEventListener('keyup', (e) => {
+                if (e.key === 'ArrowLeft') keys.left = false;
+                if (e.key === 'ArrowRight') keys.right = false;
+            });
+
+            // 모바일 터치 이벤트
+            const btnLeft = document.getElementById('btnLeft');
+            const btnRight = document.getElementById('btnRight');
+
+            btnLeft.addEventListener('touchstart', (e) => { e.preventDefault(); keys.left = true; });
+            btnLeft.addEventListener('touchend', (e) => { e.preventDefault(); keys.left = false; });
+            btnRight.addEventListener('touchstart', (e) => { e.preventDefault(); keys.right = true; });
+            btnRight.addEventListener('touchend', (e) => { e.preventDefault(); keys.right = false; });
+
+            // 별 배경 생성
+            createStars();
+            
+            // 아이콘 렌더링
+            lucide.createIcons();
+        }
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth > 500 ? 450 : window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            // 플레이어 초기 위치 설정 (바닥에서 약간 위)
+            player.x = canvas.width / 2 - player.width / 2;
+            player.y = canvas.height - 120;
+        }
+
+        /**
+         * 객체 생성 함수
+         */
+        function createStars() {
+            stars = [];
+            for (let i = 0; i < 100; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 2,
+                    speed: Math.random() * 1 + 0.5
+                });
+            }
+        }
+
+        function spawnObstacle() {
+            if (Math.random() < spawnRate) {
+                const size = Math.random() * 30 + 20;
+                obstacles.push({
+                    x: Math.random() * (canvas.width - size),
+                    y: -size,
+                    width: size,
+                    height: size,
+                    speed: obstacleSpeed + (Math.random() * 2),
+                    color: Math.random() > 0.5 ? '#ff00ff' : '#bc13fe',
+                    rotation: 0,
+                    rotSpeed: (Math.random() - 0.5) * 0.1
+                });
+            }
+        }
+
+        /**
+         * 그리기 함수 (Canvas API)
+         */
+        function drawPlayer() {
+            ctx.save();
+            // 네온 효과
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = player.color;
+            ctx.fillStyle = player.color;
+
+            // 로켓 모양 그리기
+            ctx.beginPath();
+            ctx.moveTo(player.x + player.width / 2, player.y); // 상단
+            ctx.lineTo(player.x, player.y + player.height); // 좌하단
+            ctx.lineTo(player.x + player.width, player.y + player.height); // 우하단
+            ctx.closePath();
+            ctx.fill();
+
+            // 로켓 창문
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(player.x + player.width / 2, player.y + player.height * 0.6, 4, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.restore();
+        }
+
+        function drawObstacles() {
+            obstacles.forEach(obs => {
+                ctx.save();
+                ctx.translate(obs.x + obs.width / 2, obs.y + obs.height / 2);
+                ctx.rotate(obs.rotation);
+                
+                // 네온 장애물
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = obs.color;
+                ctx.strokeStyle = obs.color;
+                ctx.lineWidth = 3;
+                
+                // 다이아몬드/사각형 형태
+                ctx.strokeRect(-obs.width / 2, -obs.height / 2, obs.width, obs.height);
+                
+                ctx.restore();
+            });
+        }
+
+        function drawStars() {
+            ctx.fillStyle = "#fff";
+            stars.forEach(star => {
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        /**
+         * 업데이트 로직
+         */
+        function update() {
+            if (!gameActive) return;
+
+            // 배경 별 이동 (스크롤 효과)
+            stars.forEach(star => {
+                star.y += star.speed;
+                if (star.y > canvas.height) star.y = 0;
+            });
+
+            // 플레이어 이동
+            if (keys.left && player.x > 0) player.x -= player.speed;
+            if (keys.right && player.x < canvas.width - player.width) player.x += player.speed;
+
+            // 장애물 처리
+            spawnObstacle();
+            obstacles.forEach((obs, index) => {
+                obs.y += obs.speed;
+                obs.rotation += obs.rotSpeed;
+
+                // 충돌 검사 (AABB 충돌 판정)
+                if (
+                    player.x < obs.x + obs.width &&
+                    player.x + player.width > obs.x &&
+                    player.y < obs.y + obs.height &&
+                    player.y + player.height > obs.y
+                ) {
+                    endGame();
+                }
+
+                // 화면 밖으로 나간 장애물 제거 및 점수 획득
+                if (obs.y > canvas.height) {
+                    obstacles.splice(index, 1);
+                    score += 10;
+                    scoreEl.innerText = score;
+                    
+                    // 난이도 조절 (점수에 따른 레벨 업)
+                    if (score > 0 && score % 500 === 0) {
+                        levelUp();
+                    }
+                }
+            });
+        }
+
+        function levelUp() {
+            level++;
+            levelEl.innerText = level;
+            obstacleSpeed += 0.8; // 속도 증가
+            spawnRate += 0.005; // 생성 빈도 증가
+            
+            // 레벨 업 효과 (잠시 텍스트 강조 등 가능)
+        }
+
+        /**
+         * 게임 흐름 제어
+         */
+        function startGame() {
+            // 초기화
+            score = 0;
+            level = 1;
+            obstacleSpeed = 4;
+            spawnRate = 0.02;
+            obstacles = [];
+            scoreEl.innerText = score;
+            levelEl.innerText = level;
+            
+            gameActive = true;
+            startScreen.classList.remove('active');
+            gameOverScreen.classList.remove('active');
+            
+            // 게임 루프 시작
+            if (animationId) cancelAnimationFrame(animationId);
+            gameLoop();
+        }
+
+        function endGame() {
+            gameActive = false;
+            finalScoreEl.innerText = score;
+            gameOverScreen.classList.add('active');
+        }
+
+        function gameLoop() {
+            // 화면 지우기
+            ctx.fillStyle = '#050b18';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            drawStars();
+            drawPlayer();
+            drawObstacles();
+            
+            update();
+
+            if (gameActive) {
+                animationId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        // 초기 실행
+        init();
+
+    </script>
+</body>
+</html>
